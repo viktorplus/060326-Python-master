@@ -1,0 +1,76 @@
+name: Save lesson snapshot
+
+# Creates a branch archive/<date>-<topic> from the teacher's current master.
+# Run manually: Actions -> Save lesson snapshot -> Run workflow.
+
+on:
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: 'Lesson topic (e.g. multiple-inheritance)'
+        required: true
+        type: string
+      date:
+        description: 'Date YYYY-MM-DD (empty = today, UTC)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  UPSTREAM_URL: https://github.com/ibarbylev/060326-Python.git
+  UPSTREAM_BRANCH: master
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout own repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build branch name
+        id: name
+        run: |
+          set -euo pipefail
+          DATE="${{ inputs.date }}"
+          [ -n "$DATE" ] || DATE="$(date -u +%F)"
+          if ! echo "$DATE" | grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'; then
+            echo "::error::Date must be YYYY-MM-DD, got: $DATE"
+            exit 1
+          fi
+          SLUG="$(echo "${{ inputs.topic }}" \
+            | tr '[:upper:]' '[:lower:]' \
+            | tr ' _' '--' \
+            | tr -cd 'a-z0-9а-яё-' \
+            | sed -E 's/-+/-/g; s/^-//; s/-$//')"
+          if [ -z "$SLUG" ]; then
+            echo "::error::Topic produced an empty slug"
+            exit 1
+          fi
+          echo "branch=archive/${DATE}-${SLUG}" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch teacher's repo
+        run: |
+          set -euo pipefail
+          git remote add upstream "$UPSTREAM_URL" 2>/dev/null || \
+            git remote set-url upstream "$UPSTREAM_URL"
+          git fetch upstream "$UPSTREAM_BRANCH"
+
+      - name: Refuse to overwrite an existing snapshot
+        run: |
+          set -euo pipefail
+          BRANCH="${{ steps.name.outputs.branch }}"
+          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+            echo "::error::Branch $BRANCH already exists. Use another topic or date."
+            exit 1
+          fi
+
+      - name: Create and push snapshot branch
+        run: |
+          set -euo pipefail
+          BRANCH="${{ steps.name.outputs.branch }}"
+          git push origin "upstream/$UPSTREAM_BRANCH:refs/heads/$BRANCH"
+          echo "### Snapshot created: \`$BRANCH\`" >> "$GITHUB_STEP_SUMMARY"
