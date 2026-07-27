@@ -7,7 +7,15 @@
 Receipt <ID>: <amount>
 """
 class Receipt:
-    pass
+    def __init__(self, id, amount):
+        # id  — номер чека
+        # amount — сумма чека
+        self.id = id
+        self.amount = amount
+
+    def __str__(self):
+        # Строковое представление чека для print()
+        return f"Receipt {self.id}: {self.amount}"
 
 
 if __name__ == "__main__":

@@ -18,21 +18,34 @@
 """
 
 class Shift:
-    _id_counter = ...
+    # Классовый счётчик ID смен: общий для всех объектов Shift.
+    # Первая созданная смена получит id = 1.
+    _id_counter = 1
 
     def __init__(self):
-        pass
+        # Присваиваем текущей смене уникальный id и увеличиваем счётчик класса
+        self.id = Shift._id_counter
+        Shift._id_counter += 1
+
+        # Список чеков этой смены
+        self.receipts = []
+
+        # Статус смены: True — открыта, False — закрыта
+        self.is_open = True
 
     def is_closed(self):
-        pass
+        # Смена закрыта, если она НЕ открыта
+        return not self.is_open
 
     def close(self):
-        pass
+        # Закрываем смену
+        self.is_open = False
 
     def get_total(self):
-        pass
+        # Сумма всех чеков смены
+        return sum(receipt.amount for receipt in self.receipts)
 
     def list_receipts(self):
-        pass
-
-
+        # Выводим список чеков через print() в формате [чек, чек, ...].
+        # Используем str(r) для каждого чека, чтобы применился __str__.
+        print("[" + ", ".join(str(r) for r in self.receipts) + "]")

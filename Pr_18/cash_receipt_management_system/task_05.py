@@ -24,16 +24,37 @@
 """
 
 class Receipt:
-    pass
+    def __init__(self, id, amount):
+        self.id = id
+        self.amount = amount
 
+    def __str__(self):
+        # __str__ — «человеко-читаемое» представление (для print(объект)).
+        # self.__class__.__name__ — имя реального класса (SaleReceipt / ReturnReceipt),
+        # поэтому дочерние классы получают правильный префикс автоматически.
+        # Формат :+ добавляет знак: +1500 для положительных, -300 для отрицательных.
+        return f"{self.__class__.__name__} {self.id}: {self.amount:+}"
+
+    def __repr__(self):
+        # __repr__ — представление «для разработчика», его использует print(список).
+        # Возвращаем то же самое, чтобы чеки красиво печатались внутри [ ... ].
+        return self.__str__()
 
 
 class SaleReceipt(Receipt):
-    pass
+    def __init__(self, id, amount):
+        # Чек продажи — сумма обязана быть положительной
+        if amount <= 0:
+            raise ValueError("SaleReceipt amount must be positive.")
+        super().__init__(id, amount)
 
 
 class ReturnReceipt(Receipt):
-    pass
+    def __init__(self, id, amount):
+        # Возвратный чек — сумма обязана быть отрицательной
+        if amount >= 0:
+            raise ValueError("ReturnReceipt amount must be negative.")
+        super().__init__(id, amount)
 
 
 if __name__ == "__main__":
