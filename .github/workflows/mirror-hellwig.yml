@@ -1,0 +1,68 @@
+name: Mirror hellwig branches
+
+# Copies every branch from hellwigio/060326-Python into this fork as
+# hellwig/<branch>. Append-only: existing copies are never overwritten,
+# so a branch deleted or rewritten upstream survives here.
+#
+# Runs daily and can be started manually.
+# Full documentation: docs/save-lesson.md
+
+on:
+  schedule:
+    # 03:17 UTC every day. GitHub may delay scheduled runs under load.
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  SOURCE_URL: https://github.com/hellwigio/060326-Python.git
+  PREFIX: hellwig
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout own repo
+        uses: actions/checkout@v5
+
+      - name: Add source remote
+        run: |
+          set -euo pipefail
+          git remote add source "$SOURCE_URL" 2>/dev/null || \
+            git remote set-url source "$SOURCE_URL"
+          git fetch source --no-tags
+
+      - name: Copy branches that are missing here
+        run: |
+          set -euo pipefail
+          COPIED=0
+          SKIPPED=0
+
+          # Snapshot the branch list of our own repo once, to avoid one
+          # network round-trip per branch.
+          git ls-remote --heads origin | awk '{print $2}' | sed 's|refs/heads/||' > /tmp/mine.txt
+
+          while read -r SHA REF; do
+            NAME="${REF#refs/heads/}"
+            TARGET="${PREFIX}/${NAME}"
+            if grep -Fxq "$TARGET" /tmp/mine.txt; then
+              SKIPPED=$((SKIPPED + 1))
+              continue
+            fi
+            echo "copying $NAME -> $TARGET"
+            git push origin "$SHA:refs/heads/$TARGET"
+            echo "- \`$TARGET\`" >> /tmp/new.txt
+            COPIED=$((COPIED + 1))
+          done < <(git ls-remote --heads source)
+
+          {
+            echo "### Mirror hellwig"
+            echo ""
+            echo "New branches copied: **$COPIED**, already present: **$SKIPPED**."
+            if [ -s /tmp/new.txt ]; then
+              echo ""
+              cat /tmp/new.txt
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
