@@ -2,6 +2,7 @@ name: Save lesson snapshot
 
 # Creates a branch archive/<date>-<topic> from the teacher's current master.
 # Run manually: Actions -> Save lesson snapshot -> Run workflow.
+# Full documentation: docs/save-lesson.md
 
 on:
   workflow_dispatch:
@@ -27,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout own repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
