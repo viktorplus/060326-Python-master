@@ -1,18 +1,18 @@
-name: Save lesson snapshot
+name: 1. Сохранить урок преподавателя (ibarbylev)
 
 # Creates a branch archive/<date>-<topic> from the teacher's current master.
-# Run manually: Actions -> Save lesson snapshot -> Run workflow.
-# Full documentation: docs/save-lesson.md
+# Run manually from the Actions tab.
+# Full documentation: docs/lesson-archive.md
 
 on:
   workflow_dispatch:
     inputs:
       topic:
-        description: 'Lesson topic (e.g. multiple-inheritance)'
+        description: 'Тема занятия, можно по-русски. Например: Множественное наследование'
         required: true
         type: string
       date:
-        description: 'Date YYYY-MM-DD (empty = today, UTC)'
+        description: 'Дата в виде 2026-07-28. Пусто = сегодня'
         required: false
         type: string
 
@@ -49,7 +49,7 @@ jobs:
           fi
           # Cyrillic is transliterated to ASCII. Done in Python because
           # `tr` works on bytes and corrupts multi-byte UTF-8 characters.
-          SLUG="$(python3 "$GITHUB_WORKSPACE/.github/scripts/slugify.py")"
+          SLUG="$(python3 "$GITHUB_WORKSPACE/.github/scripts/make_branch_name.py")"
           if [ -z "$SLUG" ]; then
             echo "::error::Topic produced an empty slug"
             exit 1

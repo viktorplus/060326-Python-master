@@ -1,11 +1,11 @@
-name: Mirror hellwig branches
+name: 2. Скопировать новые ветки hellwigio (авто, раз в сутки)
 
 # Copies every branch from hellwigio/060326-Python into this fork as
 # hellwig/<branch>. Append-only: existing copies are never overwritten,
 # so a branch deleted or rewritten upstream survives here.
 #
 # Runs daily and can be started manually.
-# Full documentation: docs/save-lesson.md
+# Full documentation: docs/lesson-archive.md
 
 on:
   schedule:

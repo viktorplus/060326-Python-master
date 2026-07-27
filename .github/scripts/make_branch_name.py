@@ -5,7 +5,7 @@ Cyrillic is transliterated to Latin, everything else is reduced to
 characters (the workflow treats an empty result as an error).
 
 Can be run locally to preview a name:
-    TOPIC="Множественное наследование" python .github/scripts/slugify.py
+    TOPIC="Множественное наследование" python .github/scripts/make_branch_name.py
 """
 
 import os
