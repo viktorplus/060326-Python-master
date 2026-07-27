@@ -34,23 +34,27 @@ jobs:
 
       - name: Build branch name
         id: name
+        env:
+          # Passed via env, not inlined into the script, so quotes and
+          # non-ASCII in user input cannot break or inject shell code.
+          TOPIC: ${{ inputs.topic }}
+          DATE_IN: ${{ inputs.date }}
         run: |
           set -euo pipefail
-          DATE="${{ inputs.date }}"
+          DATE="$DATE_IN"
           [ -n "$DATE" ] || DATE="$(date -u +%F)"
           if ! echo "$DATE" | grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'; then
             echo "::error::Date must be YYYY-MM-DD, got: $DATE"
             exit 1
           fi
-          SLUG="$(echo "${{ inputs.topic }}" \
-            | tr '[:upper:]' '[:lower:]' \
-            | tr ' _' '--' \
-            | tr -cd 'a-z0-9а-яё-' \
-            | sed -E 's/-+/-/g; s/^-//; s/-$//')"
+          # Cyrillic is transliterated to ASCII. Done in Python because
+          # `tr` works on bytes and corrupts multi-byte UTF-8 characters.
+          SLUG="$(python3 "$GITHUB_WORKSPACE/.github/scripts/slugify.py")"
           if [ -z "$SLUG" ]; then
             echo "::error::Topic produced an empty slug"
             exit 1
           fi
+          echo "Topic: $TOPIC -> slug: $SLUG"
           echo "branch=archive/${DATE}-${SLUG}" >> "$GITHUB_OUTPUT"
 
       - name: Fetch teacher's repo
