@@ -1,16 +1,14 @@
-name: 2. Скопировать новые ветки hellwigio (авто, раз в сутки)
+name: 2. Скопировать новые ветки hellwigio (вручную)
 
 # Copies every branch from hellwigio/060326-Python into this fork as
 # hellwig/<branch>. Append-only: existing copies are never overwritten,
 # so a branch deleted or rewritten upstream survives here.
 #
-# Runs daily and can be started manually.
+# Run manually from the Actions tab. Repeated runs skip branches that
+# already exist in this repository.
 # Full documentation: docs/lesson-archive.md
 
 on:
-  schedule:
-    # 03:17 UTC every day. GitHub may delay scheduled runs under load.
-    - cron: '17 3 * * *'
   workflow_dispatch:
 
 permissions:
