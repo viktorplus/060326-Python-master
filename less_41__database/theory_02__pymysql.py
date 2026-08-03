@@ -10,7 +10,7 @@ from local_settings import dbconfig
 
 connection = pymysql.connect(**dbconfig)
 cursor = connection.cursor()
-
+# cursor.execute("USE WORLD")
 cursor.execute("SELECT * FROM world.city LIMIT 10")
 print(*cursor.fetchall(), sep="\n")
 
