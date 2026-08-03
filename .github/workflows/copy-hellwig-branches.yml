@@ -1,15 +1,19 @@
 name: 2. Скопировать новые ветки hellwigio (вручную)
 
-# Copies every branch from hellwigio/060326-Python into this fork as
-# hellwig/<branch>. Append-only: existing copies are never overwritten,
-# so a branch deleted or rewritten upstream survives here.
+# Copies one selected branch from hellwigio/060326-Python into this fork as
+# hellwig/<branch>. An existing target branch is updated safely.
 #
-# Run manually from the Actions tab. Repeated runs skip branches that
-# already exist in this repository.
+# Run manually from the Actions tab.
 # Full documentation: docs/lesson-archive.md
 
 on:
   workflow_dispatch:
+    inputs:
+      branch_name:
+        description: 'Имя ветки в hellwigio, например master-03-08'
+        required: true
+        default: 'master'
+        type: string
 
 permissions:
   contents: write
@@ -32,35 +36,27 @@ jobs:
             git remote set-url source "$SOURCE_URL"
           git fetch source --no-tags
 
-      - name: Copy branches that are missing here
+      - name: Copy or update selected branch
+        env:
+          BRANCH_NAME: ${{ inputs.branch_name }}
         run: |
           set -euo pipefail
-          COPIED=0
-          SKIPPED=0
+          git check-ref-format --branch "$BRANCH_NAME" >/dev/null
+          SOURCE_REF="refs/heads/$BRANCH_NAME"
+          TARGET="$PREFIX/$BRANCH_NAME"
+          SOURCE_SHA="$(git ls-remote --heads source "$SOURCE_REF" | awk 'NR == 1 { print $1 }')"
+          if [ -z "$SOURCE_SHA" ]; then
+            echo "::error::Branch $BRANCH_NAME does not exist in hellwigio/060326-Python."
+            exit 1
+          fi
 
-          # Snapshot the branch list of our own repo once, to avoid one
-          # network round-trip per branch.
-          git ls-remote --heads origin | awk '{print $2}' | sed 's|refs/heads/||' > /tmp/mine.txt
-
-          while read -r SHA REF; do
-            NAME="${REF#refs/heads/}"
-            TARGET="${PREFIX}/${NAME}"
-            if grep -Fxq "$TARGET" /tmp/mine.txt; then
-              SKIPPED=$((SKIPPED + 1))
-              continue
-            fi
-            echo "copying $NAME -> $TARGET"
-            git push origin "$SHA:refs/heads/$TARGET"
-            echo "- \`$TARGET\`" >> /tmp/new.txt
-            COPIED=$((COPIED + 1))
-          done < <(git ls-remote --heads source)
-
-          {
-            echo "### Mirror hellwig"
-            echo ""
-            echo "New branches copied: **$COPIED**, already present: **$SKIPPED**."
-            if [ -s /tmp/new.txt ]; then
-              echo ""
-              cat /tmp/new.txt
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
+          CURRENT_SHA="$(git ls-remote --heads origin "refs/heads/$TARGET" | awk 'NR == 1 { print $1 }')"
+          if [ -n "$CURRENT_SHA" ]; then
+            git push --force-with-lease="refs/heads/$TARGET:$CURRENT_SHA" \
+              origin "$SOURCE_SHA:refs/heads/$TARGET"
+            ACTION="updated"
+          else
+            git push origin "$SOURCE_SHA:refs/heads/$TARGET"
+            ACTION="created"
+          fi
+          echo "### Branch $ACTION: \`$TARGET\`" >> "$GITHUB_STEP_SUMMARY"

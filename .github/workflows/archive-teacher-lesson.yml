@@ -6,6 +6,12 @@ name: 1. Сохранить урок преподавателя (ibarbylev)
 
 on:
   workflow_dispatch:
+    inputs:
+      branch_name:
+        description: 'Имя ветки. Шаблон автоматически подставит время UTC'
+        required: true
+        default: 'teacher/YYYY-MM-DD-HHMMSSZ'
+        type: string
 
 permissions:
   contents: write
@@ -25,10 +31,20 @@ jobs:
 
       - name: Build branch name
         id: name
+        env:
+          BRANCH_NAME_INPUT: ${{ inputs.branch_name }}
         run: |
           set -euo pipefail
-          STAMP="$(date -u +'%Y-%m-%d-%H%M%SZ')"
-          echo "branch=teacher/${STAMP}" >> "$GITHUB_OUTPUT"
+          NAME="$BRANCH_NAME_INPUT"
+          if [ -z "$NAME" ] || [ "$NAME" = "teacher/YYYY-MM-DD-HHMMSSZ" ]; then
+            NAME="teacher/$(date -u +'%Y-%m-%d-%H%M%SZ')"
+          fi
+          case "$NAME" in
+            teacher/*) BRANCH="$NAME" ;;
+            *) BRANCH="teacher/$NAME" ;;
+          esac
+          git check-ref-format --branch "$BRANCH" >/dev/null
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
 
       - name: Fetch teacher's repo
         run: |
@@ -37,18 +53,18 @@ jobs:
             git remote set-url upstream "$UPSTREAM_URL"
           git fetch upstream "$UPSTREAM_BRANCH"
 
-      - name: Refuse to overwrite an existing snapshot
+      - name: Create or update snapshot branch
+        env:
+          BRANCH: ${{ steps.name.outputs.branch }}
         run: |
           set -euo pipefail
-          BRANCH="${{ steps.name.outputs.branch }}"
-          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
-            echo "::error::Branch $BRANCH already exists. Run the workflow again."
-            exit 1
+          REMOTE_SHA="$(git ls-remote --heads origin "refs/heads/$BRANCH" | awk 'NR == 1 { print $1 }')"
+          if [ -n "$REMOTE_SHA" ]; then
+            git push --force-with-lease="refs/heads/$BRANCH:$REMOTE_SHA" \
+              origin "upstream/$UPSTREAM_BRANCH:refs/heads/$BRANCH"
+            ACTION="updated"
+          else
+            git push origin "upstream/$UPSTREAM_BRANCH:refs/heads/$BRANCH"
+            ACTION="created"
           fi
-
-      - name: Create and push snapshot branch
-        run: |
-          set -euo pipefail
-          BRANCH="${{ steps.name.outputs.branch }}"
-          git push origin "upstream/$UPSTREAM_BRANCH:refs/heads/$BRANCH"
-          echo "### Snapshot created: \`$BRANCH\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Snapshot $ACTION: \`$BRANCH\`" >> "$GITHUB_STEP_SUMMARY"
